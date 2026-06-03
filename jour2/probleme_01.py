@@ -37,3 +37,4 @@ ADy= im(zD)-im (zA)
 aire = abs ( ABx*ADy- ADx*ABy)
 print(f"\nL'aire est {aire:.2f} \n")
 
+Revise le jour2
