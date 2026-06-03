@@ -151,3 +151,4 @@ echo "Liste des librairies vérifiées"
 echo "$ma_liste" 
 
 
+Revise le jour1
