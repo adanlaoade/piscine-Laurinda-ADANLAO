@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Statistiques inférentielles — lundi à vendredi</title>
+<meta name="description" content="Anciennes épreuves et TP de statistiques inférentielles, corrigés, résumés et quiz 70/100. Lecture sur téléphone, travail sur papier.">
+<style>
+:root{--bg:#f7f3e8;--surface:#fffdf7;--alt:#efe6d2;--text:#17233b;--dim:#5c6577;--accent:#0b3d91;--gold:#c98a12;--coral:#c2410c;--ok:#16794c;--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}h1{font-size:2rem;line-height:1.15;margin:.3rem 0}h2{line-height:1.25}
+.kicker{color:var(--gold);font-weight:700}.dim{color:var(--dim)}.card{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:0 2px 10px #0001;margin:14px 0}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:11px 18px;font-weight:700;background:var(--surface);color:var(--text);box-shadow:0 1px 5px #0002}
+button.primary{background:var(--accent);color:#fff}button:disabled{opacity:.55;cursor:not-allowed}
+.step{display:block;width:100%;text-align:left;border-radius:var(--radius);padding:16px;margin:12px 0;background:var(--surface)}
+.step.locked{opacity:.62}.badge{display:inline-block;background:var(--alt);border-radius:999px;padding:2px 10px;font-size:.82rem;font-weight:700;margin-right:6px}
+.progress{height:12px;background:var(--alt);border-radius:999px;overflow:hidden}.progress i{display:block;height:100%;background:var(--gold)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.tabs button.active{background:var(--accent);color:#fff}
+figure{margin:0 0 14px;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:0 2px 10px #0001}
+figure img{display:block;width:100%;height:auto;background:#f7f3e8}figcaption{text-align:center;color:var(--dim);font-size:.82rem;padding:8px}
+.option{display:block;width:100%;text-align:left;margin:10px 0;border-radius:14px}.option.correct{background:#dff3e7}.option.wrong{background:#fde3d7}
+.notice{font-weight:700}.ok{color:var(--ok)}.bad{color:var(--coral)}ul{padding-left:1.2rem}li{margin:.55rem 0}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.preview{width:100%;border-radius:14px;margin-top:12px}
+a{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"><p>Chargement du parcours…</p></main>
+<script src="data.js"></script>
+<script>
+const app=document.getElementById('app');
+const KEY='stat-inf-progress-v1';
+let validated=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
+let view={name:'home'}, tab='doc', quiz=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const save=()=>localStorage.setItem(KEY,JSON.stringify([...validated]));
+const unlocked=i=>i===0||validated.has(STEPS[i-1].id);
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+async function loadDoc(id){window.DOCS=window.DOCS||{};if(!window.DOCS[id])await loadScript('assets/'+id+'.js');return window.DOCS[id]}
+async function openPdf(id,label){
+  const btn=event.currentTarget;btn.disabled=true;btn.textContent='Chargement du PDF nettoyé…';
+  try{window.PDFS=window.PDFS||{};if(!window.PDFS[id])await loadScript('assets/'+id+'.js');
+    const bytes=Uint8Array.from(atob(window.PDFS[id]),c=>c.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    const a=document.createElement('a');a.href=url;a.download=label.replace(/[^\w-]+/g,'-')+'.pdf';a.target='_blank';a.click();
+  }catch(e){alert('Le PDF n’a pas chargé. Réessaie avec une meilleure connexion.')}
+  btn.disabled=false;btn.textContent='Ouvrir le PDF nettoyé';
+}
+function shareButtons(){
+  const url=location.href;
+  return `<div class="share"><button class="primary" onclick="navigator.share?navigator.share({title:document.title,url:location.href}):navigator.clipboard.writeText(location.href).then(()=>alert('Lien copié'))">Partager le site</button>
+  <a href="https://wa.me/?text=${encodeURIComponent('Parcours statistiques inférentielles lundi-vendredi : '+url)}" target="_blank" rel="noreferrer"><button>Envoyer sur WhatsApp</button></a></div>`;
+}
+async function render(){
+  if(view.name==='home')return home();
+  if(view.name==='step')return stepView(view.index);
+  if(view.name==='doc')return docView(view.title,view.doc,view.pdf);
+}
+async function home(){
+  const done=STEPS.filter(s=>validated.has(s.id)).length;
+  app.innerHTML=`<p class="kicker">Lundi → vendredi · matin ancienne épreuve, soir TP</p>
+  <h1>Devenir pro en statistiques inférentielles</h1>
+  <p class="dim">Anciennes épreuves et TP du Dr Atchadé, pages de garde avec noms d’étudiants retirées. Tu lis sur téléphone, tu travailles sur papier, puis corrigé, résumé et quiz : <strong>70/100 minimum</strong> pour débloquer la suite.</p>
+  ${shareButtons()}
+  <section class="card"><strong>${done} / ${STEPS.length} étapes validées</strong>
+  <div class="progress" style="margin-top:10px"><i style="width:${done/STEPS.length*100}%"></i></div>
+  <p class="dim">Progression gardée sur cet appareil. ${done===STEPS.length?'Semaine terminée, bravo !':'Une étape à la fois.'}</p>
+  <div id="preview"><p class="dim">Chargement de la première épreuve…</p></div></section>
+  <h2>Le parcours</h2>
+  ${STEPS.map((s,i)=>`<button class="step ${unlocked(i)?'':'locked'}" ${unlocked(i)?`onclick="openStep(${i})"`:'disabled'}>
+    <span class="badge">${esc(s.day)} ${esc(s.moment)}</span><span class="badge">${esc(s.kind)}</span>
+    ${validated.has(s.id)?'<span class="badge">✓ validée</span>':unlocked(i)?'':'<span class="badge">🔒 verrouillée</span>'}
+    <h3 style="margin:.6rem 0 .2rem">${esc(s.title)}</h3><span class="dim">${esc(s.subtitle)}<br>${esc(s.duration)} · difficulté ${'●'.repeat(s.difficulty)}${'○'.repeat(5-s.difficulty)}</span>
+  </button>`).join('')}
+  <h2>Les 6 TP</h2><p class="dim">Versions nettoyées, sans les noms des groupes. Ceux du parcours s’ouvrent avec leur étape ; les autres sont libres.</p>
+  ${TP_LIBRARY.map((t,i)=>{const idx=t.stepId?STEPS.findIndex(s=>s.id===t.stepId):-1;const open=idx<0||unlocked(idx);
+    return `<button class="step ${open?'':'locked'}" ${open?`onclick="openLibrary(${i})"`:'disabled'}><strong>${esc(t.title)}</strong><br><span class="dim">${esc(t.detail)}${open?'':' · 🔒 avec son étape'}</span></button>`}).join('')}
+  <section class="card"><strong>Recommencer la semaine</strong><p class="dim">Efface seulement la progression de cet appareil.</p>
+  <button onclick="if(confirm('Remettre la progression à zéro ?')){validated.clear();save();render()}">Remettre à zéro</button></section>`;
+  try{const pages=await loadDoc(STEPS[0].pages);const p=document.getElementById('preview');
+    if(p)p.innerHTML=`<p><strong>Première épreuve, vraie page :</strong> touche la carte Lundi matin pour ouvrir tout le document.</p><img class="preview" src="${pages[0]}" alt="Première page de l’épreuve 2021-2022">`;
+  }catch(e){const p=document.getElementById('preview');if(p)p.textContent='Aperçu non chargé, ouvre Lundi matin.'}
+}
+function openStep(i){view={name:'step',index:i};tab='doc';quiz=null;render();scrollTo(0,0)}
+function openLibrary(i){const t=TP_LIBRARY[i];view={name:'doc',title:t.title,doc:t.pages,pdf:'pdf-'+t.pages};render();scrollTo(0,0)}
+function back(){view={name:'home'};render();scrollTo(0,0)}
+async function docHtml(docId,pdfId,label){
+  let pages;try{pages=await loadDoc(docId)}catch(e){return `<div class="card"><p class="bad">Document non chargé.</p><button onclick="render()">Réessayer</button></div>`}
+  return pages.map((src,i)=>`<figure><a href="${src}" target="_blank" rel="noreferrer"><img src="${src}" loading="${i?'lazy':'eager'}" alt="${esc(label)}, page ${i+1} sur ${pages.length}"></a><figcaption>Page ${i+1} / ${pages.length} · touche la page pour zoomer</figcaption></figure>`).join('')
+   +(pdfId?`<p><button class="primary" onclick="openPdf('${pdfId}','${esc(label)}')">Ouvrir le PDF nettoyé</button></p>`:'<p class="dim">Document en pages images nettoyées.</p>');
+}
+async function docView(title,doc,pdf){
+  app.innerHTML=`<button onclick="back()">← Le parcours</button><h1>${esc(title)}</h1><p class="dim">Vrai document, page par page, sans page de garde nominative.</p><div id="doc">Chargement…</div>`;
+  document.getElementById('doc').innerHTML=await docHtml(doc,pdf==='pdf-tp5'?null:pdf,title);
+}
+async function stepView(i){
+  const s=STEPS[i];
+  app.innerHTML=`<button onclick="back()">← Le parcours</button>
+  <p class="kicker">${esc(s.day)} ${esc(s.moment)} · ${esc(s.kind)}</p><h1>${esc(s.title)}</h1>
+  <p class="dim">${esc(s.subtitle)}<br>${esc(s.duration)}</p>
+  <nav class="tabs">${[['doc','Document'],['corrige','Corrigé'],['resume','Résumé'],['quiz','Quiz 70/100']].map(([k,l])=>`<button class="${tab===k?'active':''}" onclick="tab='${k}';render()">${l}</button>`).join('')}</nav>
+  <div id="panel">Chargement…</div>`;
+  const panel=document.getElementById('panel');
+  if(tab==='doc'){panel.innerHTML=await docHtml(s.pages,s.pdf,s.title)}
+  else if(tab==='corrige'){
+    let official='';
+    if(s.officialCorrigePages)official=`<h2>Corrigé officiel du prof</h2>`+await docHtml(s.officialCorrigePages,s.officialCorrigePdf,'Corrigé officiel 2021-2022');
+    panel.innerHTML=`<div class="card"><p class="notice">${esc(s.corrigeLabel)}</p>${s.corrige.map(p=>p.startsWith('## ')?`<h3>${esc(p.slice(3))}</h3>`:`<p>${esc(p)}</p>`).join('')}</div>`+official;
+  }
+  else if(tab==='resume'){panel.innerHTML=`<div class="card"><h2>Résumé de notions</h2><ul>${s.notions.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`}
+  else quizView(s,panel);
+}
+function quizView(s,panel){
+  if(!quiz)quiz={i:0,score:0,answered:null};
+  if(quiz.i>=s.quiz.length){
+    const pct=Math.round(quiz.score/s.quiz.length*100),pass=pct>=70;
+    if(pass&&!validated.has(s.id)){validated.add(s.id);save()}
+    panel.innerHTML=`<div class="card"><h2>${pct}/100</h2><p class="notice ${pass?'ok':'bad'}">${pass?'Étape validée, la suivante est débloquée.':'Pas encore 70/100. Relis le résumé puis réessaie.'}</p>
+    <button class="primary" onclick="quiz=null;render()">Refaire le quiz</button> <button onclick="back()">Retour au parcours</button></div>`;return;
+  }
+  const q=s.quiz[quiz.i];
+  panel.innerHTML=`<div class="card"><p class="dim">Question ${quiz.i+1} / ${s.quiz.length} · score ${quiz.score}</p><h2>${esc(q.question)}</h2>
+  ${q.options.map((o,j)=>`<button class="option ${quiz.answered!==null?(j===q.answer?'correct':j===quiz.answered?'wrong':''):''}" ${quiz.answered!==null?'disabled':''} onclick="answer(${j})">${'ABCD'[j]}. ${esc(o)}</button>`).join('')}
+  ${quiz.answered!==null?`<p class="notice ${quiz.answered===q.answer?'ok':'bad'}">${quiz.answered===q.answer?'Juste.':'Pas tout à fait.'}</p><p>${esc(q.explanation)}</p><button class="primary" onclick="quiz.i++;quiz.answered=null;render()">${quiz.i+1===s.quiz.length?'Voir le résultat':'Question suivante'}</button>`:''}
+  </div>`;
+}
+function answer(j){const s=STEPS[view.index];quiz.answered=j;if(j===s.quiz[quiz.i].answer)quiz.score++;render()}
+render();
+</script>
+</body>
+</html>
